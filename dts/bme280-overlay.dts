@@ -1,0 +1,55 @@
+// SPDX-License-Identifier: GPL-2.0-only
+/*
+ * bme280-overlay.dts — Device Tree overlay for Bosch BME280
+ * on Raspberry Pi 4 I2C bus 1 (GPIO2=SDA, GPIO3=SCL)
+ *
+ * Compile:
+ *   dtc -@ -I dts -O dtb -o bme280.dtbo bme280-overlay.dts
+ *
+ * Install:
+ *   sudo cp bme280.dtbo /boot/overlays/
+ *   # Add to /boot/config.txt:
+ *   #   dtoverlay=bme280
+ *   sudo reboot
+ *
+ * Verify after reboot:
+ *   i2cdetect -y 1          # should show 0x76
+ *   ls /sys/bus/iio/devices/
+ *   cat /sys/bus/iio/devices/iio:device0/in_temp_input
+ */
+
+/dts-v1/;
+/plugin/;
+
+/ {
+	compatible = "brcm,bcm2711";  /* RPi 4 */
+
+	fragment@0 {
+		target = <&i2c1>;
+		__overlay__ {
+			#address-cells = <1>;
+			#size-cells    = <0>;
+			status         = "okay";
+			clock-frequency = <100000>;  /* 100 kHz standard mode */
+
+			bme280: bme280@76 {
+				compatible    = "bosch,bme280";
+				reg           = <0x76>;     /* SDO low → 0x76 */
+				/*
+				 * No IRQ line needed — driver uses
+				 * forced-mode polling + IIO software trigger.
+				 * For hardware trigger, add:
+				 *   interrupt-parent = <&gpio>;
+				 *   interrupts = <24 IRQ_TYPE_EDGE_RISING>;
+				 */
+			};
+		};
+	};
+
+	__overrides__ {
+		/* Allow addr= override at overlay load time:
+		 * dtoverlay=bme280,addr=0x77   (SDO high)
+		 */
+		addr = <&bme280>, "reg:0";
+	};
+};
